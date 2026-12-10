@@ -4,8 +4,10 @@
 #include <iostream>
 #include <fstream>
 #include <ctime>
+#include <memory>
 #include <stdio.h>
 #include <string.h>
+#include "cache_policy.h"
 #include "policies/lru.h"
 #include "policies/lfu.h"
 //#include "lfu.h"
@@ -31,7 +33,7 @@ void usage()
 	exit(1);
 }
 
-void executeLRU(char* filename, int csize, int trace_type, string cache_policy)
+void executeCachingPolicy(char* filename, int csize, int trace_type, string cache_policy)
 {
     // read timestamp
 	double timestamp2;
@@ -53,9 +55,16 @@ void executeLRU(char* filename, int csize, int trace_type, string cache_policy)
 	std::ifstream myfile(filename);
 	std::cout <<"File: "<< filename<< " "<<"Policy: "<<cache_policy<< "  " <<"Cache size: "<< csize <<std::endl;
 	int count = 0;
-	//LRU example
+		std::unique_ptr<CachePolicy> ca;
+		if (cache_policy == "LRU") {
+			ca.reset(new LRUCache(csize));
+		} else if (cache_policy == "LFU") {
+			ca.reset(new LFUCache(csize));
+		} else {
+			std::cerr << "cannot find a proper cache policy" << std::endl;
+			return;
+		}
 
-		LRUCache ca(csize);
 		if (myfile.is_open()) {
 			while(!myfile.eof())
 			{
@@ -80,7 +89,7 @@ void executeLRU(char* filename, int csize, int trace_type, string cache_policy)
 					    //temp7 = std::stoi(temp7);
 					    
 					    //request unit: 0.5KB 
-					    ca.referRequest(offset, size, rwtype);
+					    ca->referRequest(offset, size, rwtype);
 					    //std::cout << timestamp<< " "<< device<<" "<< disk<<" "<< rwtype<<" " <<offset<<" " <<size<<" " <<temp7<< std::endl;
 					    //std::cout << count<< " " << temp1<< " "<< temp2<<" "<< temp3<<" "<< temp4<<" "<<temp5<<" "<<temp6<<" "<<temp7<< std::endl;
 					    count = count + 1; 
@@ -103,85 +112,11 @@ void executeLRU(char* filename, int csize, int trace_type, string cache_policy)
 
 		// print cache hit
 
-		ca.cachehits();
-		std::cout << std::endl;
-		// close the input file 
-		myfile.close();
-}
-
-void executeLFU(char* filename, int csize, int trace_type, string cache_policy)
-{
-    // read timestamp
-	double timestamp2;
-    long long int timestamp;
-	string device;
-	int disk;
-	string rwtype;
-	long long int offset;
-	int size;
-    string temp1;
-	string temp2;
-	string temp3;
-	string temp4;
-	string temp5;
-	string temp6;
-	string temp7;
-
-    // open trace file
-	std::ifstream myfile(filename);
-	std::cout <<"File: "<< filename<< " "<<"Policy: "<<cache_policy<< "  " <<"Cache size: "<< csize <<std::endl;
-	int count = 0;
-	//LRU example
-
-		LFUCache ca(csize);
-		if (myfile.is_open()) {
-			while(!myfile.eof())
-			{
-			    
-				if(trace_type == 2){  // for MSR traces                
-					getline(myfile,temp1,','); //timestamp
-					getline(myfile,temp2,',');  //device
-					getline(myfile,temp3,',');  //disk
-					getline(myfile,temp4,','); //read or write
-					getline(myfile,temp5,',');  //offset   
-					getline(myfile,temp6,',');  //request size
-					getline(myfile,temp7);  // response time, discard. we don't care about it in this project
-					if (!temp1.empty()){
-					   
-					    timestamp = std::stoll(temp1);
-					    
-					    device = temp2;
-					    disk = std::stoi(temp3);
-					    rwtype = temp4;
-					    offset = std::stoll(temp5);;
-					    size = std::stoi(temp6);
-					    //temp7 = std::stoi(temp7);
-					    
-					    //request unit: 0.5KB 
-					    ca.referRequest(offset, size, rwtype);
-					    //std::cout << timestamp<< " "<< device<<" "<< disk<<" "<< rwtype<<" " <<offset<<" " <<size<<" " <<temp7<< std::endl;
-					    //std::cout << count<< " " << temp1<< " "<< temp2<<" "<< temp3<<" "<< temp4<<" "<<temp5<<" "<<temp6<<" "<<temp7<< std::endl;
-					    count = count + 1; 
-					    
-					    
-					}
-			       
-			    	}else{    // not using TPC-H traces for this project
-					// while (myfile >> timestamp2 >> key >> AccessPattern) {
-					//     ca.refer(key, rwtype);
-				// }
-			    }
-
-			}
-		}else{
-		    std::cerr << "error: unable to open input file" << std::endl;
-			exit(-1);
+		if (cache_policy == "LRU") {
+			static_cast<LRUCache*>(ca.get())->cachehits();
+		} else {
+			ca->cachehits();
 		}
-
-
-		// print cache hit
-
-		ca.cachehits();
 		std::cout << std::endl;
 		// close the input file 
 		myfile.close();
@@ -297,18 +232,7 @@ int main(int argc, char* argv[])
 	result.close();
 
     // executing caching policy
-    if (LRU) executeLRU(filename, csize, trace_type, cache_policy);
-    else if (LFU) executeLFU(filename, csize, trace_type, cache_policy);
-    // else if (ARC) executeARC();
-    // else if (MRU) executeMRU();
-    // else if (MQ) executeMQ();
-    // else if (LeCaR) executeLeCaR();
-    // else if (HARC) executeHARC();
-    // else if (Exp) executeExp();
-	else{
-
-		std::cerr << "cannot find a proper cache policy" << std::endl;
-	}
+    executeCachingPolicy(filename, csize, trace_type, cache_policy);
 
 
 	return 0;

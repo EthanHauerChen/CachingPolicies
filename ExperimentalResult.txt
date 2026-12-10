@@ -26,3 +26,5 @@ traces/hm_1.csv LRU CacheSize 128 calls 2310293 hits 196218 hitRatio 0.0849321 r
 traces/hm_1.csv LFU CacheSize 128 calls 2310293 hits 246658 hitRatio 0.106765 readHits 244094 readHitRatio 0.105655 writeHits 2564 writeHitRatio 0.00110982 evictedDirtyPage 140003
 traces/hm_1.csv LRU CacheSize 16 calls 2310293 hits 9243 hitRatio 0.00400079 readHits 7636 readHitRatio 0.00330521 writeHits 1607 writeHitRatio 0.000695583 evictedDirtyPage 142402
 traces/hm_1.csv LFU CacheSize 16 calls 2310293 hits 4134 hitRatio 0.00178938 readHits 3720 readHitRatio 0.00161019 writeHits 414 writeHitRatio 0.000179198 evictedDirtyPage 142161
+traces/hm_1.csv LRU CacheSize 16 calls 2310293 hits 9243 hitRatio 0.00400079 readHits 7636 readHitRatio 0.00330521 writeHits 1607 writeHitRatio 0.000695583 evictedDirtyPage 142402
+traces/hm_1.csv LFU CacheSize 16 calls 2310293 hits 4134 hitRatio 0.00178938 readHits 3720 readHitRatio 0.00161019 writeHits 414 writeHitRatio 0.000179198 evictedDirtyPage 142161
