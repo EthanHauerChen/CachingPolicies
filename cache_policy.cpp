@@ -1,40 +1,51 @@
-#include <list>
-#include <unordered_map>
-#include <iostream>
 #include <fstream>
-#include <ctime>
+#include <iostream>
+
 #include "cache_policy.h"
-#include <string.h>
-using namespace std; 
 
-CachePolicy::CachePolicy(int n, string policy_name) {
-	csize = n;
-	hits = 0;	// "hits" records the number of cache hit
-	total_hits = 0;
-	calls = 0;	// "calls" records the the number of total calls 
-	total_calls = 0;
-	migration = 0;	// "migration" records the number of data that is not cached in the optane while calling and need to be migrated into Optane then
-	total_migration = 0;
-
-	readHits = 0; 
-	writeHits = 0; 
-	evictedDirtyPage = 0; 
-	
+CachePolicy::CachePolicy(int c_size, std::string policy_name)
+	: csize(c_size),
+	  calls(0),
+	  hits(0),
+	  readHits(0),
+	  writeHits(0),
+	  evictedDirtyPage(0),
+	  policy_name(policy_name)
+{
 	std::cout << policy_name << " Algorithm is used" << std::endl;
-	std::cout << "Cache size is: " << csize <<  std::endl;
+	std::cout << "Cache size is: " << csize << std::endl;
 }
 
-CachePolicy::~CachePolicy() {
-	csize = 0;
-	hits = 0;	// "hits" records the number of cache hit
-	total_hits = 0;
-	calls = 0;	// "calls" records the the number of total calls 
-	total_calls = 0;
-	migration = 0;	// "migration" records the number of data that is not cached in the optane while calling and need to be migrated into Optane then
-	total_migration = 0;
+CachePolicy::~CachePolicy() = default;
 
-	readHits = 0; 
-	writeHits = 0; 
-	evictedDirtyPage = 0; 
-	accessType.clear();
+void CachePolicy::cachehits() const
+{
+	std::cout << "calls: " << calls << ", hits: " << hits
+			  << ", readHits: " << readHits << ", writeHits: " << writeHits
+			  << ", evictedDirtyPage: " << evictedDirtyPage << std::endl;
+
+	const float hitRatio = calls == 0 ? 0.0f : static_cast<float>(hits) / calls;
+	const float readHitRatio = calls == 0 ? 0.0f : static_cast<float>(readHits) / calls;
+	const float writeHitRatio = calls == 0 ? 0.0f : static_cast<float>(writeHits) / calls;
+
+	std::ofstream result("ExperimentalResult.txt", std::ios_base::app);
+	if (!result.is_open()) {
+		std::cerr << "error: unable to open ExperimentalResult.txt for appending" << std::endl;
+		return;
+	}
+
+	result << policy_name << " CacheSize " << csize
+		   << " calls " << calls << " hits " << hits << " hitRatio " << hitRatio
+		   << " readHits " << readHits << " readHitRatio " << readHitRatio
+		   << " writeHits " << writeHits << " writeHitRatio " << writeHitRatio
+		   << " evictedDirtyPage " << evictedDirtyPage << "\n";
+}
+
+void CachePolicy::refresh()
+{
+	calls = 0;
+	hits = 0;
+	readHits = 0;
+	writeHits = 0;
+	evictedDirtyPage = 0;
 }
