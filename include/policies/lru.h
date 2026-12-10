@@ -8,12 +8,16 @@ in the list using find(), it takes O(N) time.
 This can be optimized by storing a reference
 (iterator) to each key in a hash map. 
 */
-#include <string.h>
-using namespace std; 
 #ifndef _lru_H
 #define _lru_H
 
-class LRUCache
+#include <list>
+#include <string>
+#include <unordered_map>
+
+#include "cache_policy.h"
+
+class LRUCache : public CachePolicy
 {
 	// store keys of cache 
 	std::list<long long int> dq;
@@ -26,7 +30,7 @@ class LRUCache
 
 
 	// record read-write type of cached page
-	std::unordered_map<long long int, string> accessType; 
+	std::unordered_map<long long int, std::string> accessType; 
 	
 
 
@@ -44,7 +48,7 @@ class LRUCache
 public:
 	LRUCache(int);
 	~LRUCache();
-	void refer(long long int, string);
+	void refer(long long int, std::string);
 	void display();
 
 	// summary results

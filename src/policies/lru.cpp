@@ -15,11 +15,11 @@ This can be optimized by storing a reference
 #include <iostream>
 #include <fstream>
 #include <ctime>
-#include "lru.h"
+#include "policies/lru.h"
 #include <string.h>
 using namespace std; 
 
-LRUCache::LRUCache(int n) {
+LRUCache::LRUCache(int n) : CachePolicy(n, "LRU") {
 	csize = n;
 	hits = 0;	// "hits" records the number of cache hit
 	total_hits = 0;

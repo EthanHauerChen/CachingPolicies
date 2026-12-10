@@ -6,7 +6,7 @@
 #include <ctime>
 #include <stdio.h>
 #include <string.h>
-#include "lru.h"
+#include "policies/lru.h"
 //#include "lfu.h"
 //#include "arc.h"
 //#include "mq.h"

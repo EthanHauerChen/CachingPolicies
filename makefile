@@ -1,17 +1,15 @@
 CC = g++
-CFLAGS = -std=c++11
+CFLAGS = -std=c++11 -Iinclude
 TARGET = cache 
-#CPP_FILES = $(shell ls *.cpp)
-#BASE = $(basename$(CPP_FILES))
-#OBJS = $(addsuffix .o, $(BASE))
-OBJS = main.o lru.o #mru.o lfu.o arc.o mq.o lecar.o harc.o exp.o
+SOURCES = src/main.cpp src/cache_policy.cpp $(wildcard src/policies/*.cpp)
+OBJS = $(patsubst src/%.cpp,build/%.o,$(SOURCES))
 
-$(TARGET):$(OBJS)
-	rm -f $@
+$(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) -o $(TARGET) $(OBJS)
 
-%.o:%.cpp
-	$(CC) -c -o $@ $< $(CFLAGS)	
+build/%.o: src/%.cpp
+	mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c -o $@ $<
 
 clean:
 	rm -f $(OBJS) $(TARGET)
