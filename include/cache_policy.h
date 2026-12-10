@@ -18,7 +18,7 @@ protected:
 
 public:
 	CachePolicy(int capacity, std::string policy_name);
-	virtual ~CachePolicy();
+	virtual ~CachePolicy() = default;
 
     // handle memory reference (count cache hit/miss, eviction policy, etc)
 	virtual void refer(long long int key, std::string rwtype) = 0;

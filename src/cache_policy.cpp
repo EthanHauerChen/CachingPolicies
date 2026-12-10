@@ -17,8 +17,6 @@ CachePolicy::CachePolicy(int c_size, std::string policy_name)
 	std::cout << "Cache size is: " << csize << std::endl;
 }
 
-CachePolicy::~CachePolicy() = default;
-
 void CachePolicy::referRequest(long long int offset, int size, std::string rwtype)
 {
 	const int cacheBlockSize = 4 * 1024;
