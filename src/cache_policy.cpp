@@ -1,3 +1,4 @@
+#include <cmath>
 #include <fstream>
 #include <iostream>
 
@@ -17,6 +18,17 @@ CachePolicy::CachePolicy(int c_size, std::string policy_name)
 }
 
 CachePolicy::~CachePolicy() = default;
+
+void CachePolicy::referRequest(long long int offset, int size, std::string rwtype)
+{
+	const int cacheBlockSize = 4 * 1024;
+	const int blockCount = static_cast<int>(
+		std::ceil(static_cast<double>(size) / cacheBlockSize));
+
+	for (int i = 0; i < blockCount; i++) {
+		refer(offset + static_cast<long long int>(i) * cacheBlockSize, rwtype);
+	}
+}
 
 void CachePolicy::cachehits() const
 {

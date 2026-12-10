@@ -14,7 +14,6 @@
 //#include "lecar.h"
 //#include "harc.h"
 //#include "exp.h"
-#include <math.h>
 #define CACHESIZE 1 // in GB
 static const char* pgmname;
 using namespace std; 
@@ -80,10 +79,7 @@ void executeLRU(char* filename, int csize, int trace_type, string cache_policy)
 					    //temp7 = std::stoi(temp7);
 					    
 					    //request unit: 0.5KB 
-                        // access all cache blocks (4K cache blocks) that the memory request covers
-					    for(int i = 0; i< (int)ceil(size/(4.0*1024)); i ++){
-						    ca.refer(offset + i*1024*4, rwtype); 
-					    }
+					    ca.referRequest(offset, size, rwtype);
 					    //std::cout << timestamp<< " "<< device<<" "<< disk<<" "<< rwtype<<" " <<offset<<" " <<size<<" " <<temp7<< std::endl;
 					    //std::cout << count<< " " << temp1<< " "<< temp2<<" "<< temp3<<" "<< temp4<<" "<<temp5<<" "<<temp6<<" "<<temp7<< std::endl;
 					    count = count + 1; 

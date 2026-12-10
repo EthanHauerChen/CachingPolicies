@@ -21,7 +21,9 @@ public:
 	virtual ~CachePolicy();
 
     // handle memory reference (count cache hit/miss, eviction policy, etc)
-	virtual void refer(long long int key, std::string rwtype) = 0; 
+	virtual void refer(long long int key, std::string rwtype) = 0;
+    // access all cache blocks (4K cache blocks) that the memory request covers 
+	void referRequest(long long int offset, int size, std::string rwtype);
 
 	void cachehits() const;
 	void refresh();
