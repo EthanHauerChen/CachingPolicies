@@ -31,6 +31,86 @@ void usage()
 	exit(1);
 }
 
+void executeLRU(char* filename, int csize, int trace_type, string cache_policy)
+{
+    // read timestamp
+	double timestamp2;
+    long long int timestamp;
+	string device;
+	int disk;
+	string rwtype;
+	long long int offset;
+	int size;
+    string temp1;
+	string temp2;
+	string temp3;
+	string temp4;
+	string temp5;
+	string temp6;
+	string temp7;
+
+    // open trace file
+	std::ifstream myfile(filename);
+	std::cout <<"File: "<< filename<< " "<<"Policy: "<<cache_policy<< "  " <<"Cache size: "<< csize <<std::endl;
+	int count = 0;
+	//LRU example
+
+		LRUCache ca(csize);
+		if (myfile.is_open()) {
+			while(!myfile.eof())
+			{
+			    
+				if(trace_type == 2){  // for MSR traces                
+					getline(myfile,temp1,','); //timestamp
+					getline(myfile,temp2,',');  //device
+					getline(myfile,temp3,',');  //disk
+					getline(myfile,temp4,','); //read or write
+					getline(myfile,temp5,',');  //offset   
+					getline(myfile,temp6,',');  //request size
+					getline(myfile,temp7);  // response time, discard. we don't care about it in this project
+					if (!temp1.empty()){
+					   
+					    timestamp = std::stoll(temp1);
+					    
+					    device = temp2;
+					    disk = std::stoi(temp3);
+					    rwtype = temp4;
+					    offset = std::stoll(temp5);;
+					    size = std::stoi(temp6);
+					    //temp7 = std::stoi(temp7);
+					    
+					    //request unit: 0.5KB 
+                        // access all cache blocks (4K cache blocks) that the memory request covers
+					    for(int i = 0; i< (int)ceil(size/(4.0*1024)); i ++){
+						    ca.refer(offset + i*1024*4, rwtype); 
+					    }
+					    //std::cout << timestamp<< " "<< device<<" "<< disk<<" "<< rwtype<<" " <<offset<<" " <<size<<" " <<temp7<< std::endl;
+					    //std::cout << count<< " " << temp1<< " "<< temp2<<" "<< temp3<<" "<< temp4<<" "<<temp5<<" "<<temp6<<" "<<temp7<< std::endl;
+					    count = count + 1; 
+					    
+					    
+					}
+			       
+			    	}else{    // not using TPC-H traces for this project
+					// while (myfile >> timestamp2 >> key >> AccessPattern) {
+					//     ca.refer(key, rwtype);
+				// }
+			    }
+
+			}
+		}else{
+		    std::cerr << "error: unable to open input file" << std::endl;
+			exit(-1);
+		}
+
+
+		// print cache hit
+
+		ca.cachehits();
+		std::cout << std::endl;
+		// close the input file 
+		myfile.close();
+}
 
 int main(int argc, char* argv[])
 {
@@ -44,8 +124,6 @@ int main(int argc, char* argv[])
 	srand((unsigned int)time(NULL));
 
 
-	// read timestamp
-	double timestamp2;
 	// read key (or offset or address)
 	long long int key;
 	int j = 0;
@@ -55,13 +133,6 @@ int main(int argc, char* argv[])
 	char AccessPattern;
 	char* filename;
 	std::string operation = "Write";
-
-	long long int timestamp;
-	string device;
-	int disk;
-	string rwtype;
-	long long int offset;
-	int size;
 
 	int csize;
 
@@ -74,14 +145,6 @@ int main(int argc, char* argv[])
 	bool HARC = false;
 	bool Exp = false;
 
-
-	string temp1;
-	string temp2;
-	string temp3;
-	string temp4;
-	string temp5;
-	string temp6;
-	string temp7;
 
 	if(j >= argc)
 	{
@@ -158,70 +221,15 @@ int main(int argc, char* argv[])
 	}
 	result.close();
 
-    // open trace file
-	std::ifstream myfile(filename);
-	std::cout <<"File: "<< filename<< " "<<"Policy: "<<cache_policy<< "  " <<"Cache size: "<< csize <<std::endl;
-	int count = 0;
-	//LRU example
-	if(LRU){
-
-
-		LRUCache ca(csize);
-		if (myfile.is_open()) {
-			while(!myfile.eof())
-			{
-			    
-				if(trace_type == 2){  // for MSR traces                
-					getline(myfile,temp1,','); //timestamp
-					getline(myfile,temp2,',');  //device
-					getline(myfile,temp3,',');  //disk
-					getline(myfile,temp4,','); //read or write
-					getline(myfile,temp5,',');  //offset   
-					getline(myfile,temp6,',');  //request size
-					getline(myfile,temp7);  // response time, discard. we don't care about it in this project
-					if (!temp1.empty()){
-					   
-					    timestamp = std::stoll(temp1);
-					    
-					    device = temp2;
-					    disk = std::stoi(temp3);
-					    rwtype = temp4;
-					    offset = std::stoll(temp5);;
-					    size = std::stoi(temp6);
-					    //temp7 = std::stoi(temp7);
-					    
-					    //request unit: 0.5KB 
-                        // access all cache blocks (4K cache blocks) that the memory request covers
-					    for(int i = 0; i< (int)ceil(size/(4.0*1024)); i ++){
-						    ca.refer(offset + i*1024*4, rwtype); 
-					    }
-					    //std::cout << timestamp<< " "<< device<<" "<< disk<<" "<< rwtype<<" " <<offset<<" " <<size<<" " <<temp7<< std::endl;
-					    //std::cout << count<< " " << temp1<< " "<< temp2<<" "<< temp3<<" "<< temp4<<" "<<temp5<<" "<<temp6<<" "<<temp7<< std::endl;
-					    count = count + 1; 
-					    
-					    
-					}
-			       
-			    	}else{    // for TPC-H traces
-					while (myfile >> timestamp2 >> key >> AccessPattern) {
-					    ca.refer(key, rwtype);
-				}
-			    }
-
-			}
-		}else{
-		    std::cerr << "error: unable to open input file" << std::endl;
-			return -1;
-		}
-
-
-		// print cache hit
-
-		ca.cachehits();
-		std::cout << std::endl;
-		// close the input file 
-		myfile.close();
-	}
+    // executing caching policy
+    if (LRU) executeLRU(filename, csize, trace_type, cache_policy);
+    // else if (LFU) executeLFU();
+    // else if (ARC) executeARC();
+    // else if (MRU) executeMRU();
+    // else if (MQ) executeMQ();
+    // else if (LeCaR) executeLeCaR();
+    // else if (HARC) executeHARC();
+    // else if (Exp) executeExp();
 	else{
 
 		std::cerr << "cannot find a proper cache policy" << std::endl;
