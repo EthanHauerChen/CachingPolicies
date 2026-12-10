@@ -82,12 +82,13 @@ int main(int argc, char* argv[])
 	string temp5;
 	string temp6;
 	string temp7;
-	// open input file
+
 	if(j >= argc)
 	{
-	usage();
+	    usage();
 	}
 
+    // parse commandline args
 	while(j < argc)
 	{
         // cache policy
@@ -150,16 +151,15 @@ int main(int argc, char* argv[])
         }
 	}
 
-
+    // append trace filename to file on new line
 	std::ofstream result("ExperimentalResult.txt", std::ios_base::app);
 	if (result.is_open()) { 
 		result <<  filename << " ";			
 	}
 	result.close();
 
-
+    // open trace file
 	std::ifstream myfile(filename);
-	// check the open is succeeded
 	std::cout <<"File: "<< filename<< " "<<"Policy: "<<cache_policy<< "  " <<"Cache size: "<< csize <<std::endl;
 	int count = 0;
 	//LRU example
@@ -178,7 +178,7 @@ int main(int argc, char* argv[])
 					getline(myfile,temp4,','); //read or write
 					getline(myfile,temp5,',');  //offset   
 					getline(myfile,temp6,',');  //request size
-					getline(myfile,temp7);  //temp
+					getline(myfile,temp7);  // response time, discard. we don't care about it in this project
 					if (!temp1.empty()){
 					   
 					    timestamp = std::stoll(temp1);
@@ -191,8 +191,9 @@ int main(int argc, char* argv[])
 					    //temp7 = std::stoi(temp7);
 					    
 					    //request unit: 0.5KB 
+                        // access all cache blocks (4K cache blocks) that the memory request covers
 					    for(int i = 0; i< (int)ceil(size/(4.0*1024)); i ++){
-						ca.refer(offset + i*1024*4, rwtype); 
+						    ca.refer(offset + i*1024*4, rwtype); 
 					    }
 					    //std::cout << timestamp<< " "<< device<<" "<< disk<<" "<< rwtype<<" " <<offset<<" " <<size<<" " <<temp7<< std::endl;
 					    //std::cout << count<< " " << temp1<< " "<< temp2<<" "<< temp3<<" "<< temp4<<" "<<temp5<<" "<<temp6<<" "<<temp7<< std::endl;

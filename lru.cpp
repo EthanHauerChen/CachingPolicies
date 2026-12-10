@@ -62,6 +62,7 @@ void LRUCache::refer(long long int x, string rwtype) {
 	//total_calls++;
 	// if reference is not cached 
 	
+    // cache miss
 	if (ma.find(x) == ma.end()) {
 		// if cache is full
 		if (dq.size() == csize) {
@@ -85,7 +86,7 @@ void LRUCache::refer(long long int x, string rwtype) {
 	// if reference is cached 
 	else {
 		hits++;
-		// evict the reference from dp by its corresponding iterator
+		// evict the reference from dp by its corresponding iterator to place at the front later
 		dq.erase(ma[x]);
 		if(rwtype == "Read"){
 			readHits++;
