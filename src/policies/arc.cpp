@@ -1,238 +1,321 @@
-
 #include <algorithm>
+#include <stdexcept>
 
 #include "policies/arc.h"
 
 ARCCache::ARCCache(int cache_size)
     : CachePolicy(cache_size, "ARC"),
-    T1(),
-    T2(),
-    B1(),
-    B2(),
-    cache(),
-    ghostB1(),
-    ghostB2(),
-    p(0)
-{}
-
-void ARCCache::moveToT2(long long int key) {
-
-    ARCEntry& entry = cache.at(key);
-
-    // move block from T1 to T2
-    if (entry.list == ARCList::T1) {
-
-        T1.splice(T2.begin(), T1, entry.position);
-
-        entry.list = ARCList::T2;
-        entry.position = T2.begin();
-    }
-
-    // move block to MRU position in T2
-    else {
-
-        T2.splice(T2.begin(), T2, entry.position);
-        entry.position = T2.begin();
+      T1(),
+      T2(),
+      B1(),
+      B2(),
+      entries(),
+      p(0)
+{
+    if (cache_size < 1) {
+        throw std::invalid_argument("ARC cache size must be at least 1");
     }
 }
 
-void ARCCache::replace(long long int key) {
+// return the list corresponding to the specified ARC list
+std::list<long long int>& ARCCache::listFor(ARCList list)
+{
+    switch (list) {
+        case ARCList::T1:
+            return T1;
 
-    // determine which list to evict from
-    bool evictT1 = !T1.empty() &&
-        (T1.size() > static_cast<unsigned long long>(p) ||
-        (ghostB2.find(key) != ghostB2.end() &&
-         T1.size() == static_cast<unsigned long long>(p)));
+        case ARCList::T2:
+            return T2;
 
-    // if the preferred list is empty, use the other list
-    if (evictT1 || T2.empty()) {
+        case ARCList::B1:
+            return B1;
 
-        // nothing to evict
+        case ARCList::B2:
+            return B2;
+    }
+
+    throw std::logic_error("ARC: invalid list identifier");
+}
+
+// move a block to the front of another ARC list
+void ARCCache::moveToFront(long long int key, ARCList destination)
+{
+    auto entryIt = entries.find(key);
+
+    if (entryIt == entries.end()) {
+        return;
+    }
+
+    ARCEntry& entry = entryIt->second;
+
+    // remove the block from its current list
+    std::list<long long int>& oldList = listFor(entry.list);
+    oldList.erase(entry.position);
+
+    // insert the block at the front of the destination list
+    std::list<long long int>& newList = listFor(destination);
+    newList.push_front(key);
+
+    // update block metadata
+    entry.list = destination;
+    entry.position = newList.begin();
+}
+
+// remove a block from its current list and the entries map
+void ARCCache::eraseEntry(long long int key)
+{
+    auto entryIt = entries.find(key);
+
+    if (entryIt == entries.end()) {
+        return;
+    }
+
+    ARCEntry& entry = entryIt->second;
+
+    // remove from the corresponding ARC list
+    std::list<long long int>& currentList = listFor(entry.list);
+    currentList.erase(entry.position);
+
+    // remove from the entries map
+    entries.erase(entryIt);
+}
+
+// perform replacement operation
+void ARCCache::replace(long long int key)
+{
+    // check if block is in B2
+    auto requestIt = entries.find(key);
+
+    bool inB2 = (requestIt != entries.end() &&
+                 requestIt->second.list == ARCList::B2);
+
+    // check which resident list should provide the victim
+    bool replaceT1 = !T1.empty() &&
+                     ((inB2 && static_cast<int>(T1.size()) == p) ||
+                      static_cast<int>(T1.size()) > p);
+
+    // use T1 if T2 is empty
+    if (!replaceT1 && T2.empty()) {
+        replaceT1 = true;
+    }
+
+    // replacement from T1
+    if (replaceT1) {
+
         if (T1.empty()) {
-            return;
+            throw std::logic_error("ARC: no available replacement candidate");
         }
 
-        // evict LRU block from T1
+        // select LRU block in T1
         long long int keyToEvict = T1.back();
-        T1.pop_back();
 
-        // dirty check
-        auto evictedEntry = cache.find(keyToEvict);
-        if (evictedEntry != cache.end()) {
+        auto evictedEntry = entries.find(keyToEvict);
 
+        if (evictedEntry != entries.end()) {
+
+            // dirty check
             if (evictedEntry->second.dirty) {
                 evictedDirtyPage++;
             }
 
-            cache.erase(evictedEntry);
+            evictedEntry->second.dirty = false;
         }
 
-        // move evicted block to MRU position in B1
-        auto position = B1.insert(B1.begin(), keyToEvict);
-        ghostB1.emplace(keyToEvict, position);
+        // move the evicted block from T1 to B1
+        moveToFront(keyToEvict, ARCList::B1);
     }
 
+    // replacement from T2
     else {
 
-        // evict LRU block from T2
+        if (T2.empty()) {
+            throw std::logic_error("ARC: no available replacement candidate");
+        }
+
+        // select LRU block in T2
         long long int keyToEvict = T2.back();
-        T2.pop_back();
 
-        // dirty check
-        auto evictedEntry = cache.find(keyToEvict);
-        if (evictedEntry != cache.end()) {
+        auto evictedEntry = entries.find(keyToEvict);
 
+        if (evictedEntry != entries.end()) {
+
+            // dirty check
             if (evictedEntry->second.dirty) {
                 evictedDirtyPage++;
             }
 
-            cache.erase(evictedEntry);
+            evictedEntry->second.dirty = false;
         }
 
-        // move evicted block to MRU position in B2
-        auto position = B2.insert(B2.begin(), keyToEvict);
-        ghostB2.emplace(keyToEvict, position);
+        // move the evicted block from T2 to B2
+        moveToFront(keyToEvict, ARCList::B2);
     }
 }
 
-void ARCCache::refer(long long int key, std::string rwtype) {
+// enforce ghost-list capacity
+void ARCCache::trimGhostLists()
+{
+    const std::size_t capacity = static_cast<std::size_t>(csize);
+    const std::size_t maxEntries = 2 * capacity;
 
+    // B1 cannot exceed the cache capacity
+    while (B1.size() > capacity) {
+        eraseEntry(B1.back());
+    }
+
+    // B2 cannot exceed the cache capacity
+    while (B2.size() > capacity) {
+        eraseEntry(B2.back());
+    }
+
+    // total number of tracked entries cannot exceed 2c
+    while (entries.size() > maxEntries) {
+
+        // remove LRU B2 ghost entry
+        if (!B2.empty()) {
+            eraseEntry(B2.back());
+        }
+
+        // use B1 if B2 is empty
+        else if (!B1.empty()) {
+            eraseEntry(B1.back());
+        }
+
+        else {
+            break;
+        }
+    }
+}
+
+void ARCCache::refer(long long int key, std::string rwtype)
+{
     calls++;
 
-    // Case I: cache hit (block is in T1 or T2)
-    auto cacheEntry = cache.find(key);
+    auto entryIt = entries.find(key);
 
-    if (cacheEntry != cache.end()) {
+    // cache hit
+    if (entryIt != entries.end() &&
+        (entryIt->second.list == ARCList::T1 ||
+         entryIt->second.list == ARCList::T2)) {
 
         hits++;
 
-        // move block to T2's MRU position
-        moveToT2(key);
+        ARCEntry& entry = entryIt->second;
 
-        ARCEntry& entry = cache.at(key);
-
-        // record the type of cache hit
         if (rwtype == "Read") {
             readHits++;
         }
         else {
             writeHits++;
-
-            // a write makes the block dirty
             entry.dirty = true;
         }
+
+        moveToFront(key, ARCList::T2);
+        trimGhostLists();
+
+        return;
     }
 
-    // Case II: ghost hit in B1
-    else if (ghostB1.find(key) != ghostB1.end()) {
+    // ghost hit -T1
+    if (entryIt != entries.end() &&
+        entryIt->second.list == ARCList::B1) {
 
-        // increase target size of T1
-        int delta = std::max(1, static_cast<int>(B2.size() / B1.size()));
-        p = std::min(csize, p + delta);
+        // increase the target size of T1
+        std::size_t delta = std::max<std::size_t>(
+            1, B2.size() / B1.size());
 
-        // perform replacement before removing key from B1
+        p = std::min(csize, p + static_cast<int>(delta));
+
         replace(key);
+        moveToFront(key, ARCList::T2);
+        entries.find(key)->second.dirty = (rwtype == "Write");
+        trimGhostLists();
 
-        // remove key from B1
-        B1.erase(ghostB1.at(key));
-        ghostB1.erase(key);
-
-        // insert key into T2's MRU position
-        auto position = T2.insert(T2.begin(), key);
-        cache.emplace(key, ARCEntry{
-            ARCList::T2,
-            position,
-            rwtype == "Write"
-        });
+        return;
     }
 
-    // Case III: ghost hit in B2
-    else if (ghostB2.find(key) != ghostB2.end()) {
+    // ghost hit - T2
+    if (entryIt != entries.end() &&
+        entryIt->second.list == ARCList::B2) {
 
-        // decrease target size of T1
-        int delta = std::max(1, static_cast<int>(B1.size() / B2.size()));
-        p = std::max(0, p - delta);
+        // decrease the target size of T1
+        std::size_t delta = std::max<std::size_t>(
+            1, B1.size() / B2.size());
 
-        // perform replacement before removing key from B2
+        p = std::max(0, p - static_cast<int>(delta));
+
         replace(key);
+        moveToFront(key, ARCList::T2);
+        entries.find(key)->second.dirty = (rwtype == "Write");
+        trimGhostLists();
 
-        // remove key from B2
-        B2.erase(ghostB2.at(key));
-        ghostB2.erase(key);
-
-        // insert key into T2's MRU position
-        auto position = T2.insert(T2.begin(), key);
-        cache.emplace(key, ARCEntry{
-            ARCList::T2,
-            position,
-            rwtype == "Write"
-        });
+        return;
     }
 
-    // Case IV: cache miss (completely new block)
-    else {
+    // cache miss
+    const std::size_t t1B1Size = T1.size() + B1.size();
 
-        // Case A: T1 + B1 has reached capacity
-        if (T1.size() + B1.size() == static_cast<unsigned long long>(csize)) {
+    // T1 + B1 has reached the cache capacity
+    if (t1B1Size == static_cast<std::size_t>(csize)) {
+        if (T1.size() < static_cast<std::size_t>(csize)) {
 
-            if (T1.size() < static_cast<unsigned long long>(csize)) {
-
-                // remove LRU block from B1
-                long long int keyToRemove = B1.back();
-                B1.pop_back();
-                ghostB1.erase(keyToRemove);
-
-                replace(key);
-            }
-
-            else {
-
-                // T1 contains the entire cache
-                // evict LRU block from T1 without adding it to B1
-                long long int keyToEvict = T1.back();
-                T1.pop_back();
-
-                // dirty check
-                auto evictedEntry = cache.find(keyToEvict);
-                if (evictedEntry != cache.end()) {
-
-                    if (evictedEntry->second.dirty) {
-                        evictedDirtyPage++;
-                    }
-
-                    cache.erase(evictedEntry);
-                }
-            }
+            eraseEntry(B1.back());
+            replace(key);
         }
-
-        // Case B: T1 + B1 has not reached capacity
+        // T1 occupies the entire cache
         else {
 
-            // check total size of all four lists
-            unsigned long long totalSize =
-                T1.size() + T2.size() + B1.size() + B2.size();
+            // evict the LRU block in T1, without retaining its ghost entry
+            long long int keyToEvict = T1.back();
 
-            if (totalSize >= static_cast<unsigned long long>(csize)) {
+            auto evictedEntry = entries.find(keyToEvict);
 
-                // if total size reaches twice the cache capacity
-                if (totalSize == 2ULL * static_cast<unsigned long long>(csize)) {
-
-                    // remove LRU block from B2
-                    long long int keyToRemove = B2.back();
-                    B2.pop_back();
-                    ghostB2.erase(keyToRemove);
+            if (evictedEntry != entries.end()) {
+                // dirty check
+                if (evictedEntry->second.dirty) {
+                    evictedDirtyPage++;
                 }
-
-                replace(key);
             }
-        }
 
-        // insert new block into T1's MRU position
-        auto position = T1.insert(T1.begin(), key);
-        cache.emplace(key, ARCEntry{
-            ARCList::T1,
-            position,
-            rwtype == "Write"
-        });
+            eraseEntry(keyToEvict);
+        }
     }
+
+    // T1 + B1 has room for another entry
+    else if (t1B1Size < static_cast<std::size_t>(csize)) {
+
+        const std::size_t totalSize =
+            T1.size() + T2.size() + B1.size() + B2.size();
+
+        // if total directory size has reached cache capacity
+        if (totalSize >= static_cast<std::size_t>(csize)) {
+
+            if (totalSize == 2 * static_cast<std::size_t>(csize)) {
+
+                // remove the LRU ghost entry from B2
+                if (!B2.empty()) {
+                    eraseEntry(B2.back());
+                }
+                else if (!B1.empty()) {
+                    eraseEntry(B1.back());
+                }
+            }
+
+            replace(key);
+        }
+    }
+    
+    T1.push_front(key);
+
+    // insert metadata
+    entries.emplace(
+        key,
+        ARCEntry{
+            ARCList::T1,
+            T1.begin(),
+            rwtype == "Write"
+        }
+    );
+
+    trimGhostLists();
 }
