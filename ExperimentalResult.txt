@@ -33,3 +33,4 @@ traces/hm_1.csv LFU CacheSize 16 calls 2310293 hits 4134 hitRatio 0.00178938 rea
 traces/hm_1.csv LRU CacheSize 16 calls 2310293 hits 9243 hitRatio 0.00400079 readHits 7636 readHitRatio 0.00330521 writeHits 1607 writeHitRatio 0.000695583 evictedDirtyPage 142402
 traces/hm_1.csv LIRS CacheSize 16 calls 2310293 hits 28910 hitRatio 0.0125136 readHits 25998 readHitRatio 0.0112531 writeHits 2912 writeHitRatio 0.00126045 evictedDirtyPage 140984
 traces/hm_1.csv LIRS CacheSize 16 calls 2310293 hits 28910 hitRatio 0.0125136 readHits 25998 readHitRatio 0.0112531 writeHits 2912 writeHitRatio 0.00126045 evictedDirtyPage 140984
+traces/hm_1.csv traces/hm_1.csv traces/hm_1.csv traces/hm_1.csv traces/hm_1.csv traces/hm_1.csv 
