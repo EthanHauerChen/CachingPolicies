@@ -11,6 +11,7 @@
 #include "policies/lru.h"
 #include "policies/lfu.h"
 #include "policies/lirs.h"
+#include "policies/arc.h"
 //#include "lfu.h"
 //#include "arc.h"
 //#include "mq.h"
@@ -63,7 +64,9 @@ void executeCachingPolicy(char* filename, int csize, int trace_type, string cach
 			ca.reset(new LFUCache(csize));
         } else if (cache_policy == "LIRS") {
 			ca.reset(new LIRSCache(csize));
-		} else {
+		} else if (cache_policy == "ARC") {
+            ca.reset(new ARCCache(csize));
+        } else {
 			std::cerr << "cannot find a proper cache policy" << std::endl;
 			return;
 		}
@@ -220,7 +223,7 @@ int main(int argc, char* argv[])
 				    usage();
 				}
 				csize = atoi(argv[j++]);
-				break;
+				//break;
 
 		} else{
             fprintf(stderr, "missing option\n");
