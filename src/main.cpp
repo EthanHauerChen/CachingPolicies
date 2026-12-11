@@ -10,6 +10,7 @@
 #include "cache_policy.h"
 #include "policies/lru.h"
 #include "policies/lfu.h"
+#include "policies/lirs.h"
 //#include "lfu.h"
 //#include "arc.h"
 //#include "mq.h"
@@ -60,6 +61,8 @@ void executeCachingPolicy(char* filename, int csize, int trace_type, string cach
 			ca.reset(new LRUCache(csize));
 		} else if (cache_policy == "LFU") {
 			ca.reset(new LFUCache(csize));
+        } else if (cache_policy == "LIRS") {
+			ca.reset(new LIRSCache(csize));
 		} else {
 			std::cerr << "cannot find a proper cache policy" << std::endl;
 			return;
@@ -147,6 +150,7 @@ int main(int argc, char* argv[])
 	int csize;
 
 	bool LRU = false;
+    bool LIRS = false;
 	bool MRU = false; 
 	bool LFU = false; 
 	bool MQ = false;
@@ -181,6 +185,7 @@ int main(int argc, char* argv[])
 		    else if(cache_policy == "LeCaR") LeCaR = true;//LeCaRCache ca(CACHESIZE*1024*1024*2);
 		    else if(cache_policy == "HARC") HARC = true;//LeCaRCache ca(CACHESIZE*1024*1024*2);
 		    else if(cache_policy == "Exp") Exp = true;//ExpCache ca(CACHESIZE*1024*1024*2);
+		    else if(cache_policy == "LIRS") LIRS = true;//LIRSCache ca(CACHESIZE*1024*1024*2);
 		    else{
                 fprintf(stderr, "Wrong cache type\n");
                 usage();
